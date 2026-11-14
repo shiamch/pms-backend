@@ -1,0 +1,22 @@
+{
+    "compilerOptions": {
+        "rootDir": "./",
+        "outDir": "./dist",
+        "module": "Node16",
+        "moduleResolution": "node16",
+        "esModuleInterop": true,
+        "target": "es2022",
+        "types": ["node", "jest"],
+        "sourceMap": true,
+        "noUncheckedIndexedAccess": true,
+        "strict": true,
+        "verbatimModuleSyntax": false,
+        "isolatedModules": true,
+        "moduleDetection": "force",
+        "skipLibCheck": true,
+        "emitDecoratorMetadata": true,
+        "experimentalDecorators": true
+    },
+    "include": ["src/**/*.ts"],
+    "exclude": ["**/*.spec.ts", "tests", "scripts"]
+}
