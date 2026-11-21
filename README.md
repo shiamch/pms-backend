@@ -14,22 +14,50 @@ There is exactly **one user: the owner**, who is the admin.
 
 ## Routes
 
-| Method | Path                                               | Auth                   |
-| ------ | -------------------------------------------------- | ---------------------- |
-| POST   | `/api/v1/auth/login`                               | public                 |
-| GET    | `/api/v1/auth/self`                                | owner                  |
-| POST   | `/api/v1/auth/refresh`                             | refresh cookie         |
-| POST   | `/api/v1/auth/logout`                              | owner                  |
-| GET    | `/api/v1/blogs?currentPage&perPage&q`              | public, published only |
-| GET    | `/api/v1/blogs/:slug`                              | public, published only |
-| GET    | `/api/v1/admin/blogs?currentPage&perPage&q&status` | owner                  |
-| GET    | `/api/v1/admin/blogs/:id`                          | owner                  |
-| POST   | `/api/v1/admin/blogs`                              | owner                  |
-| PATCH  | `/api/v1/admin/blogs/:id`                          | owner                  |
-| DELETE | `/api/v1/admin/blogs/:id`                          | owner                  |
+| Method | Path                                                               | Auth                         |
+| ------ | ------------------------------------------------------------------ | ---------------------------- |
+| POST   | `/api/v1/auth/login`                                               | public                       |
+| GET    | `/api/v1/auth/self`                                                | owner                        |
+| POST   | `/api/v1/auth/refresh`                                             | refresh cookie               |
+| POST   | `/api/v1/auth/logout`                                              | owner                        |
+| GET    | `/api/v1/blogs?currentPage&perPage&q`                              | public, published only       |
+| GET    | `/api/v1/blogs/:slug`                                              | public, published only       |
+| GET    | `/api/v1/admin/blogs?currentPage&perPage&q&status`                 | owner                        |
+| GET    | `/api/v1/admin/blogs/:id`                                          | owner                        |
+| POST   | `/api/v1/admin/blogs`                                              | owner                        |
+| PATCH  | `/api/v1/admin/blogs/:id`                                          | owner                        |
+| DELETE | `/api/v1/admin/blogs/:id`                                          | owner                        |
+| GET    | `/api/v1/admin/expense-categories?isActive`                        | owner                        |
+| POST   | `/api/v1/admin/expense-categories`                                 | owner                        |
+| PATCH  | `/api/v1/admin/expense-categories/:id`                             | owner                        |
+| DELETE | `/api/v1/admin/expense-categories/:id`                             | owner, 409 if in use         |
+| GET    | `/api/v1/admin/products?currentPage&perPage&q&categoryId&isActive` | owner                        |
+| GET    | `/api/v1/admin/products/:id`                                       | owner                        |
+| POST   | `/api/v1/admin/products`                                           | owner                        |
+| PATCH  | `/api/v1/admin/products/:id`                                       | owner                        |
+| DELETE | `/api/v1/admin/products/:id`                                       | owner, 409 if in use         |
+| GET    | `/api/v1/admin/expenses?currentPage&perPage&month`                 | owner                        |
+| GET    | `/api/v1/admin/expenses/:id`                                       | owner                        |
+| POST   | `/api/v1/admin/expenses`                                           | owner                        |
+| PATCH  | `/api/v1/admin/expenses/:id`                                       | owner                        |
+| DELETE | `/api/v1/admin/expenses/:id`                                       | owner                        |
+| GET    | `/api/v1/admin/recurring-expenses?isActive`                        | owner                        |
+| GET    | `/api/v1/admin/recurring-expenses/:id`                             | owner                        |
+| POST   | `/api/v1/admin/recurring-expenses`                                 | owner                        |
+| PATCH  | `/api/v1/admin/recurring-expenses/:id`                             | owner                        |
+| DELETE | `/api/v1/admin/recurring-expenses/:id`                             | owner                        |
+| POST   | `/api/v1/admin/recurring-expenses/:id/pay`                         | owner, 409 if month answered |
+| POST   | `/api/v1/admin/recurring-expenses/:id/skip`                        | owner, 409 if month answered |
+| DELETE | `/api/v1/admin/recurring-expenses/:id/occurrences/:month`          | owner, undo a skip           |
+| GET    | `/api/v1/admin/budgets?month`                                      | owner                        |
+| PUT    | `/api/v1/admin/budgets/:month`                                     | owner, replaces the month    |
+| POST   | `/api/v1/admin/budgets/:month/copy-previous`                       | owner                        |
+| GET    | `/api/v1/admin/expense-reports/dashboard?month`                    | owner                        |
+| GET    | `/api/v1/admin/expense-reports/weekly?month`                       | owner, weeks start Saturday  |
 
 Everything under `/api/v1/admin` is protected once, at group level, in `src/app.ts`.
 Lists return `{ data, total, currentPage, perPage }`.
+Expense amounts are integers in poisha (৳125.50 = `12550`). "Today" and "this month" use `APP_TIMEZONE` (default `Asia/Dhaka`).
 
 Tokens: an HS256 access token and a refresh token, both sent as httpOnly cookies.
 The access token is also accepted as `Authorization: Bearer <token>`.
@@ -46,6 +74,13 @@ src/
     auth/            login, refresh, logout, tokens
     users/           owner account
     blogs/           blog posts (draft | published)
+    expenses/        personal expenses
+      catalog/       expense categories and products
+      expenses/      expenses and their items (money in poisha)
+      recurring/     monthly costs (rent, bills): paid or skipped per month
+      budgets/       monthly budget per category
+      reports/       dashboard and weekly report (read only, no tables)
+      shared/        units and other helpers shared by the expense sub-modules
   routes/
     public.ts        mounts public module routers
     admin.ts         mounts admin module routers

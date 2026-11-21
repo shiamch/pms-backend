@@ -33,4 +33,6 @@ export const Config = {
         .map((origin) => origin.trim())
         .filter(Boolean),
     MAIN_DOMAIN: process.env.MAIN_DOMAIN || 'localhost',
+    /** Time zone that decides what "today" and "this month" mean for expenses. */
+    APP_TIMEZONE: process.env.APP_TIMEZONE || 'Asia/Dhaka',
 }

@@ -1,22 +1,9 @@
 import { checkSchema, ParamSchema } from 'express-validator'
+import { paginationFields } from '../../common/validators'
 import { BlogStatus } from './blog.entity'
 import { SLUG_PATTERN } from './slugify'
 
 const STATUSES = Object.values(BlogStatus)
-
-/**
- * Sanitizer that turns a query value into a positive integer,
- * falling back to `fallback` and capping at `max`.
- */
-const toPositiveInt = (fallback: number, max: number): ParamSchema => ({
-    customSanitizer: {
-        options: (value: unknown) => {
-            const n = Number(value)
-            if (!Number.isInteger(n) || n < 1) return fallback
-            return Math.min(n, max)
-        },
-    },
-})
 
 const statusField: ParamSchema = {
     optional: true,
@@ -49,23 +36,11 @@ const excerptField: ParamSchema = {
 
 export const listBlogsValidator = checkSchema(
     {
-        currentPage: toPositiveInt(1, 100000),
-        perPage: toPositiveInt(10, 100),
+        ...paginationFields,
         q: { optional: true, isString: true, trim: true },
         status: statusField,
     },
     ['query'],
-)
-
-export const idParamValidator = checkSchema(
-    {
-        id: {
-            isInt: { options: { min: 1 } },
-            toInt: true,
-            errorMessage: 'Invalid id',
-        },
-    },
-    ['params'],
 )
 
 export const createBlogValidator = checkSchema(

@@ -2,12 +2,12 @@ import express from 'express'
 import { AppDataSource } from '../../config/data-source'
 import logger from '../../config/logger'
 import { validateRequest } from '../../common/middlewares/validateRequest'
+import { idParamValidator } from '../../common/validators'
 import { Blog } from './blog.entity'
 import { BlogService } from './blog.service'
 import { BlogController } from './blog.controller'
 import {
     createBlogValidator,
-    idParamValidator,
     listBlogsValidator,
     updateBlogValidator,
 } from './blog.validators'
