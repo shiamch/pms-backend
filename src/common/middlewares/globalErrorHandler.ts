@@ -14,8 +14,8 @@ export const notFoundHandler = (
 }
 
 /**
- * Express error handler. Logs the error with a reference id and sends a
- * consistent error response. 5xx messages and stacks are hidden in production.
+ * Express error handler. Logs 4xx as a warning and 5xx as an error with its
+ * stack, under a reference id, and sends a consistent error response. 5xx messages and stacks are hidden in production.
  */
 export const globalErrorHandler = (
     err: HttpError,
@@ -29,13 +29,19 @@ export const globalErrorHandler = (
     const isProduction = Config.NODE_ENV === 'prod'
     const message = statusCode < 500 ? err.message : 'Internal server error'
 
-    logger.error(err.message, {
+    const logMeta = {
         id: errorId,
         statusCode,
-        error: err.stack,
         path: req.path,
         method: req.method,
-    })
+    }
+
+    // 4xx are expected client mistakes (no token, bad input): one warn line, no stack.
+    if (statusCode < 500) {
+        logger.warn(err.message, logMeta)
+    } else {
+        logger.error(err.message, { ...logMeta, error: err.stack })
+    }
 
     res.status(statusCode).json({
         errors: [
