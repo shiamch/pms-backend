@@ -1,6 +1,6 @@
 import { Brackets, Not, Repository } from 'typeorm'
 import { Blog, BlogStatus } from './blog.entity'
-import { slugify } from './slugify'
+import { uniqueSlug } from '../../common/uniqueSlug'
 import { Paginated, PaginationQuery } from '../../common/types'
 
 export interface CreateBlogInput {
@@ -21,27 +21,16 @@ export interface ListBlogsQuery extends PaginationQuery {
 export class BlogService {
     constructor(private readonly blogRepository: Repository<Blog>) {}
 
-    /**
-     * Returns a slug based on `source` that no other post uses,
-     * adding -2, -3, ... when needed.
-     */
-    private uniqueSlug = async (source: string, excludeId?: number) => {
-        const base = slugify(source) || 'post'
-        let candidate = base
-        let suffix = 2
-        while (
-            await this.blogRepository.exists({
+    /** Returns a slug based on `source` that no other post uses. */
+    private uniqueSlug = (source: string, excludeId?: number) =>
+        uniqueSlug(source, 'post', (slug) =>
+            this.blogRepository.exists({
                 where: {
-                    slug: candidate,
+                    slug,
                     ...(excludeId ? { id: Not(excludeId) } : {}),
                 },
-            })
-        ) {
-            candidate = `${base}-${suffix}`
-            suffix += 1
-        }
-        return candidate
-    }
+            }),
+        )
 
     create = async (input: CreateBlogInput) => {
         const status = input.status ?? BlogStatus.DRAFT

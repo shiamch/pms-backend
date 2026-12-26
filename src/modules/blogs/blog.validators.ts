@@ -1,7 +1,7 @@
 import { checkSchema, ParamSchema } from 'express-validator'
 import { paginationFields } from '../../common/validators'
 import { BlogStatus } from './blog.entity'
-import { SLUG_PATTERN } from './slugify'
+import { SLUG_PATTERN } from '../../common/slugify'
 
 const STATUSES = Object.values(BlogStatus)
 
