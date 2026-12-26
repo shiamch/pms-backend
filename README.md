@@ -15,10 +15,15 @@ There is exactly **one admin: the owner**. Readers can sign in as **students**.
 Students are kept in their own table, separate from the owner's `users`:
 
 - Reading never needs an account. Signing in only saves which lessons are complete.
-- They sign in with Google; the first sign-in creates the student. An unverified email is refused.
+- They sign in with Google, or with an email and a password. The same email is the same student either way.
+- Google: the first sign-in creates the student. An email that Google has not verified is refused.
+- Password: a student is created only after the 6-digit code from the mail is entered in the same
+  browser. A code lasts 15 minutes and 5 tries. At most 3 mails per request, 3 requests per email and visitor a day, and 10 mails per email a day.
+- No answer tells whether an email has an account. A new password ends all sessions of the student.
 - Their session is a random token in the `studentSession` cookie (30 days), stored hashed.
   Admin routes only accept the owner's JWTs, so a student session never opens one.
-- Sign-in is rate limited (30 requests per 15 minutes per IP).
+- Google sign-in, and signup with its codes, are each limited to 30 requests per 15 minutes per IP.
+  Failed password sign-ins: 10 per email and IP, 50 per IP.
 
 ## Routes
 
@@ -30,6 +35,12 @@ Students are kept in their own table, separate from the owner's `users`:
 | POST   | `/api/v1/auth/logout`                                              | owner                           |
 | GET    | `/api/v1/student-auth/google?returnTo`                             | public, redirects to Google     |
 | GET    | `/api/v1/student-auth/google/callback`                             | public, redirects to the site   |
+| POST   | `/api/v1/student-auth/signup`                                      | public, mails a code            |
+| POST   | `/api/v1/student-auth/signup/verify`                               | code cookie, signs in           |
+| POST   | `/api/v1/student-auth/code/resend`                                 | code cookie                     |
+| POST   | `/api/v1/student-auth/signin`                                      | public                          |
+| POST   | `/api/v1/student-auth/password/forgot`                             | public, mails a code            |
+| POST   | `/api/v1/student-auth/password/reset`                              | code cookie, signs in           |
 | GET    | `/api/v1/student/self`                                             | public, `null` when signed out  |
 | POST   | `/api/v1/student/logout`                                           | public                          |
 | GET    | `/api/v1/student/courses/:slug/progress`                           | student                         |
@@ -123,6 +134,7 @@ src/
     courses/         text courses: sections, lessons and their order
     students/        student sessions and lesson progress
       oauth/         sign in with Google
+      password/      signup, sign-in and reset with email and password
     expenses/        personal expenses
       catalog/       expense categories and products
       expenses/      expenses and their items (money in poisha)
@@ -168,6 +180,17 @@ Without these values everything else works, and signing in shows "unavailable".
 3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 4. Set `FRONTEND_URL` to the address of the site (always required in production). The API host
    must be inside `MAIN_DOMAIN`, or the browser drops the sign-in cookie.
+
+### Mail (needed for email signup and forgotten passwords)
+
+Any SMTP service works. Prove your domain there first (SPF and DKIM), or the mails end up in spam.
+Then set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM`. With only some of
+them the server stops at startup.
+
+Without them, `NODE_ENV=dev` prints every mail in the terminal of the server. In production, signup
+and password reset answer 503, while Google and existing passwords keep working.
+
+Reverting the `AddStudentPasswords` migration deletes every student password.
 
 ## Scripts
 

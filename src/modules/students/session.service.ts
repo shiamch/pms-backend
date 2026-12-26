@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { DataSource, LessThanOrEqual } from 'typeorm'
+import { DataSource, EntityManager, LessThanOrEqual } from 'typeorm'
 import { StudentSession } from './student-session.entity'
 import { Student } from './student.entity'
 
@@ -23,14 +23,20 @@ export class SessionService {
         return this.dataSource.getRepository(StudentSession)
     }
 
-    /** Starts a session and returns its token. Drops the expired ones. */
-    create = async (studentId: number): Promise<string> => {
-        await this.sessions.delete({
+    /**
+     * Starts a session, as part of `manager`'s transaction, and returns its
+     * token. Drops the expired ones.
+     */
+    create = async (
+        studentId: number,
+        manager: EntityManager = this.dataSource.manager,
+    ): Promise<string> => {
+        await manager.delete(StudentSession, {
             studentId,
             expiresAt: LessThanOrEqual(new Date()),
         })
         const token = randomBytes(32).toString('base64url')
-        await this.sessions.insert({
+        await manager.insert(StudentSession, {
             studentId,
             tokenHash: hashToken(token),
             expiresAt: newExpiry(),
@@ -59,6 +65,14 @@ export class SessionService {
             await this.sessions.update(session.id, { expiresAt: newExpiry() })
         }
         return { student: session.student, extended }
+    }
+
+    /** Ends every session of a student, as part of `manager`'s transaction. */
+    deleteAll = async (
+        studentId: number,
+        manager: EntityManager = this.dataSource.manager,
+    ): Promise<void> => {
+        await manager.delete(StudentSession, { studentId })
     }
 
     /** Ends the session of a token, if there is one. */

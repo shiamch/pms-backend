@@ -4,6 +4,7 @@ import { StudentRequest } from './loadStudent'
 import { ProgressService } from './progress.service'
 import { SessionService } from './session.service'
 import { clearStudentCookie, getStudentToken } from './student-cookies'
+import { publicStudent } from './student.entity'
 
 /** The signed in student; only for routes behind `requireStudent`. */
 const studentId = (req: StudentRequest) => req.student!.id
@@ -16,12 +17,7 @@ export class StudentController {
     ) {}
 
     self = (req: StudentRequest, res: Response) => {
-        if (!req.student) {
-            res.json({ student: null })
-            return
-        }
-        const { name, email, avatarUrl } = req.student
-        res.json({ student: { name, email, avatarUrl } })
+        res.json({ student: req.student ? publicStudent(req.student) : null })
     }
 
     logout = async (req: StudentRequest, res: Response) => {

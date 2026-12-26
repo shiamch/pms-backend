@@ -19,6 +19,7 @@ import { Lesson } from '../modules/courses/lesson.entity'
 import { Student } from '../modules/students/student.entity'
 import { StudentIdentity } from '../modules/students/student-identity.entity'
 import { StudentSession } from '../modules/students/student-session.entity'
+import { StudentEmailCode } from '../modules/students/password/student-email-code.entity'
 import { LessonCompletion } from '../modules/students/lesson-completion.entity'
 
 // Return DATE columns as plain 'YYYY-MM-DD' strings. By default `pg` turns
@@ -54,6 +55,7 @@ export const AppDataSource = new DataSource({
         Student,
         StudentIdentity,
         StudentSession,
+        StudentEmailCode,
         LessonCompletion,
     ],
     migrations: [path.join(__dirname, '../migration/*.{ts,js}')],

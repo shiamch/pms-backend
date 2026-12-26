@@ -1,9 +1,11 @@
 import { CookieOptions, Request, Response } from 'express'
 import { Config } from '../../config'
+import { CODE_TTL_MS } from './password/email-code.service'
 import { SESSION_TTL_MS } from './session.service'
 
 const COOKIE_NAME = 'studentSession'
 const SIGN_IN_COOKIE_NAME = 'studentOAuth'
+const TICKET_COOKIE_NAME = 'studentEmailCode'
 const SIGN_IN_TTL_MS = 10 * 60 * 1000
 
 // `lax`, not `strict`: the student stays signed in when following a link here.
@@ -71,4 +73,20 @@ export const getSignIn = (req: Request): PendingSignIn | undefined => {
 /** Forgets the started sign-in. */
 export const clearSignInCookie = (res: Response) => {
     res.clearCookie(SIGN_IN_COOKIE_NAME, cookieOptions)
+}
+
+/** Remembers which emailed code this browser asked for. */
+export const setTicketCookie = (res: Response, ticket: string) => {
+    res.cookie(TICKET_COOKIE_NAME, ticket, {
+        ...cookieOptions,
+        maxAge: CODE_TTL_MS,
+    })
+}
+
+/** The ticket of the emailed code this browser asked for, if there is one. */
+export const getTicket = (req: Request) => readCookie(req, TICKET_COOKIE_NAME)
+
+/** Forgets the emailed code this browser asked for. */
+export const clearTicketCookie = (res: Response) => {
+    res.clearCookie(TICKET_COOKIE_NAME, cookieOptions)
 }

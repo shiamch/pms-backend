@@ -27,6 +27,17 @@ export class Student {
     @Column({ length: 200 })
     name!: string
 
+    /** As typed at signup; null for students who only used a provider. */
+    @Column({ type: 'varchar', length: 100, nullable: true })
+    firstName!: string | null
+
+    @Column({ type: 'varchar', length: 100, nullable: true })
+    lastName!: string | null
+
+    /** Bcrypt hash; null without a password. Only read when asked for. */
+    @Column({ type: 'text', nullable: true, select: false })
+    passwordHash?: string | null
+
     @Column({ type: 'text', nullable: true })
     avatarUrl!: string | null
 
@@ -36,3 +47,10 @@ export class Student {
     @UpdateDateColumn({ type: 'timestamptz' })
     updatedAt!: Date
 }
+
+/** What a student may see of their own account. */
+export const publicStudent = ({ name, email, avatarUrl }: Student) => ({
+    name,
+    email,
+    avatarUrl,
+})

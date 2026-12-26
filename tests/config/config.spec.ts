@@ -65,4 +65,40 @@ describe('Config', () => {
             GOOGLE_REDIRECT_URI: 'https://api.example.com/callback',
         })
     })
+
+    describe('SMTP', () => {
+        const SMTP = {
+            SMTP_HOST: 'smtp.example.com',
+            SMTP_PORT: '465',
+            SMTP_USER: 'mailer',
+            SMTP_PASSWORD: 'secret',
+            MAIL_FROM: 'Site <no-reply@example.com>',
+        }
+
+        it('is null without any value', () => {
+            expect(loadConfig({ NODE_ENV: 'dev' })?.SMTP).toBeNull()
+        })
+
+        it('has every value', () => {
+            expect(loadConfig({ NODE_ENV: 'dev', ...SMTP })?.SMTP).toEqual({
+                host: 'smtp.example.com',
+                port: 465,
+                user: 'mailer',
+                password: 'secret',
+                from: 'Site <no-reply@example.com>',
+            })
+        })
+
+        it.each(Object.keys(SMTP))('names a missing %s', (name) => {
+            expect(() =>
+                loadConfig({ NODE_ENV: 'dev', ...SMTP, [name]: '' }),
+            ).toThrow(`Missing required env variable: ${name}`)
+        })
+
+        it('refuses a port that is no number', () => {
+            expect(() =>
+                loadConfig({ NODE_ENV: 'dev', ...SMTP, SMTP_PORT: 'smtp' }),
+            ).toThrow('SMTP_PORT must be a port number')
+        })
+    })
 })
