@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import { Config } from './config'
 import authRouter from './modules/auth/auth.routes'
+import studentAuthRouter from './modules/students/oauth/oauth.routes'
 import studentRouter from './modules/students/student.routes'
 import publicRouter from './routes/public'
 import adminRouter from './routes/admin'
@@ -29,6 +30,7 @@ app.get('/health', (req, res) => {
 
 app.use('/api/v1/auth', authRouter)
 app.use('/api/v1/admin', authenticate, adminRouter)
+app.use('/api/v1/student-auth', studentAuthRouter)
 app.use('/api/v1/student', studentRouter)
 app.use('/api/v1', publicRouter)
 

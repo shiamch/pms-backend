@@ -35,4 +35,15 @@ export const Config = {
     MAIN_DOMAIN: process.env.MAIN_DOMAIN || 'localhost',
     /** Time zone that decides what "today" and "this month" mean for expenses. */
     APP_TIMEZONE: process.env.APP_TIMEZONE || 'Asia/Dhaka',
+    /** Address of the site; students are sent back here after sign-in. */
+    FRONTEND_URL: (process.env.FRONTEND_URL || 'http://localhost:5173').replace(
+        /\/+$/,
+        '',
+    ),
+    /** Optional: without the id and secret, Google sign-in is unavailable. */
+    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
+    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || '',
+    GOOGLE_REDIRECT_URI:
+        process.env.GOOGLE_REDIRECT_URI ||
+        'http://localhost:5600/api/v1/student-auth/google/callback',
 }

@@ -5,12 +5,20 @@ It is a modular monolith built with Express 5, TypeScript, TypeORM and PostgreSQ
 
 ## Authorization model
 
-There is exactly **one user: the owner**, who is the admin.
+There is exactly **one admin: the owner**. Readers can sign in as **students**.
 
-- Logged in = admin. Not logged in = public visitor.
+- Owner logged in = admin. Everyone else can only use the public and student routes.
 - No roles, no permissions, no `/register` route.
 - The owner account is created by `pnpm seed:admin` from the `ADMIN_*` env variables.
 - Login is rate limited (5 failed attempts per 15 minutes per IP).
+
+Students are kept in their own table, separate from the owner's `users`:
+
+- Reading never needs an account. Signing in only saves which lessons are complete.
+- They sign in with Google; the first sign-in creates the student. An unverified email is refused.
+- Their session is a random token in the `studentSession` cookie (30 days), stored hashed.
+  Admin routes only accept the owner's JWTs, so a student session never opens one.
+- Sign-in is rate limited (30 requests per 15 minutes per IP).
 
 ## Routes
 
@@ -20,6 +28,13 @@ There is exactly **one user: the owner**, who is the admin.
 | GET    | `/api/v1/auth/self`                                                | owner                           |
 | POST   | `/api/v1/auth/refresh`                                             | refresh cookie                  |
 | POST   | `/api/v1/auth/logout`                                              | owner                           |
+| GET    | `/api/v1/student-auth/google?returnTo`                             | public, redirects to Google     |
+| GET    | `/api/v1/student-auth/google/callback`                             | public, redirects to the site   |
+| GET    | `/api/v1/student/self`                                             | public, `null` when signed out  |
+| POST   | `/api/v1/student/logout`                                           | public                          |
+| GET    | `/api/v1/student/courses/:slug/progress`                           | student                         |
+| PUT    | `/api/v1/student/lessons/:id/completion`                           | student                         |
+| DELETE | `/api/v1/student/lessons/:id/completion`                           | student                         |
 | GET    | `/api/v1/blogs?currentPage&perPage&q`                              | public, published only          |
 | GET    | `/api/v1/blogs/:slug`                                              | public, published only          |
 | GET    | `/api/v1/admin/blogs?currentPage&perPage&q&status`                 | owner                           |
@@ -91,6 +106,8 @@ src/
     users/           owner account
     blogs/           blog posts (draft | published)
     courses/         text courses: sections, lessons and their order
+    students/        student sessions and lesson progress
+      oauth/         sign in with Google
     expenses/        personal expenses
       catalog/       expense categories and products
       expenses/      expenses and their items (money in poisha)
@@ -122,6 +139,16 @@ pnpm dev
 ```
 
 Env files are picked by `NODE_ENV` (`.env.dev`, `.env.test`, `.env.prod`).
+
+### Google sign-in (optional)
+
+Without these values everything else works, and signing in shows "unavailable".
+
+1. In Google Cloud, create an OAuth client of type "Web application".
+2. Add the value of `GOOGLE_REDIRECT_URI` to its authorized redirect URIs, exactly as written.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. Set `FRONTEND_URL` to the address of the site. The API host must be inside `MAIN_DOMAIN`,
+   or the browser drops the sign-in cookie.
 
 ## Scripts
 
