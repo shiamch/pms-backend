@@ -1,10 +1,12 @@
 import createHttpError from 'http-errors'
 import { DataSource, EntityManager, Not } from 'typeorm'
+import { FieldError } from '../../common/fieldError'
 import { uniqueSlug } from '../../common/uniqueSlug'
 import { CourseSection } from './course-section.entity'
 import { PublishStatus } from './course.entity'
+import { assertExpectedVersion, ExpectedVersion } from './expected-version'
 import { Lesson } from './lesson.entity'
-import { lockCourse } from './outline.service'
+import { lockCourse } from './lock-course'
 import { readingMinutes } from './reading-minutes'
 import { parseYoutubeId } from './youtube'
 
@@ -15,6 +17,8 @@ export interface LessonInput {
     youtubeUrl?: string | null
     status?: PublishStatus
 }
+
+export type UpdateLessonInput = Partial<LessonInput> & ExpectedVersion
 
 /** A lesson as the owner sees it. */
 export interface LessonDetail {
@@ -79,6 +83,20 @@ const lessonSlug = (
 const videoId = (youtubeUrl: string | null | undefined) =>
     youtubeUrl ? parseYoutubeId(youtubeUrl) : null
 
+/** Throws 400 if a published lesson would have neither text nor a video. */
+const assertPublishable = ({
+    status,
+    content,
+    youtubeVideoId,
+}: Pick<Lesson, 'status' | 'content' | 'youtubeVideoId'>) => {
+    if (status !== PublishStatus.PUBLISHED) return
+    if (content.trim() || youtubeVideoId) return
+    throw new FieldError(
+        'content',
+        'Add some text or a video before publishing.',
+    )
+}
+
 /** Applies a change to a loaded lesson; omitted fields stay as they are. */
 const applyChanges = (
     lesson: Lesson,
@@ -110,6 +128,11 @@ export class LessonService {
         input: LessonInput,
     ): Promise<LessonDetail> =>
         this.dataSource.transaction(async (manager) => {
+            const status = input.status ?? PublishStatus.DRAFT
+            const youtubeVideoId = videoId(input.youtubeUrl)
+            const { content } = input
+            assertPublishable({ status, content, youtubeVideoId })
+
             const section = await manager
                 .getRepository(CourseSection)
                 .findOneBy({ id: sectionId })
@@ -121,7 +144,6 @@ export class LessonService {
 
             const lessons = manager.getRepository(Lesson)
             const last = await lessons.maximum('position', { sectionId })
-            const status = input.status ?? PublishStatus.DRAFT
             const lesson = await lessons.save(
                 lessons.create({
                     courseId,
@@ -132,9 +154,9 @@ export class LessonService {
                         courseId,
                         input.slug ?? input.title,
                     ),
-                    content: input.content,
-                    youtubeVideoId: videoId(input.youtubeUrl),
-                    readingMinutes: readingMinutes(input.content),
+                    content,
+                    youtubeVideoId,
+                    readingMinutes: readingMinutes(content),
                     status,
                     position: (last ?? 0) + 1,
                     publishedAt:
@@ -144,10 +166,13 @@ export class LessonService {
             return toDetail(lesson)
         })
 
-    /** Updates a lesson. Returns null if it does not exist. */
+    /**
+     * Updates a lesson. Returns null if it does not exist. Throws 409 if it is
+     * no longer the version named by `expectedUpdatedAt`.
+     */
     update = async (
         id: number,
-        input: Partial<LessonInput>,
+        { expectedUpdatedAt, ...input }: UpdateLessonInput,
     ): Promise<LessonDetail | null> =>
         this.dataSource.transaction(async (manager) => {
             const lessons = manager.getRepository(Lesson)
@@ -157,6 +182,7 @@ export class LessonService {
             // Read again: the outline may have changed while waiting.
             const lesson = await lessons.findOneBy({ id })
             if (!lesson) return null
+            assertExpectedVersion(lesson, expectedUpdatedAt)
 
             if (input.slug !== undefined && input.slug !== lesson.slug) {
                 lesson.slug = await lessonSlug(
@@ -167,6 +193,7 @@ export class LessonService {
                 )
             }
             applyChanges(lesson, input)
+            assertPublishable(lesson)
             return toDetail(await lessons.save(lesson))
         })
 

@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express'
 import createHttpError, { HttpError } from 'http-errors'
 import { randomUUID } from 'node:crypto'
+import { FieldError } from '../fieldError'
 import logger from '../../config/logger'
 import { Config } from '../../config'
 
@@ -15,7 +16,8 @@ export const notFoundHandler = (
 
 /**
  * Express error handler. Logs 4xx as a warning and 5xx as an error with its
- * stack, under a reference id, and sends a consistent error response. 5xx messages and stacks are hidden in production.
+ * stack, under a reference id, and sends a consistent error response. A
+ * `FieldError` is sent like a failed validator instead. 5xx messages and stacks are hidden in production.
  */
 export const globalErrorHandler = (
     err: HttpError,
@@ -41,6 +43,14 @@ export const globalErrorHandler = (
         logger.warn(err.message, logMeta)
     } else {
         logger.error(err.message, { ...logMeta, error: err.stack })
+    }
+
+    if (err instanceof FieldError) {
+        const { field: path, message: msg } = err
+        res.status(statusCode).json({
+            errors: [{ type: 'field', path, msg, location: 'body' }],
+        })
+        return
     }
 
     res.status(statusCode).json({

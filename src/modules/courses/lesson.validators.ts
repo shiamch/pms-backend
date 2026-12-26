@@ -1,5 +1,10 @@
 import { checkSchema, ParamSchema } from 'express-validator'
-import { slugField, statusField, titleRules } from '../../common/validators'
+import {
+    expectedUpdatedAtField,
+    slugField,
+    statusField,
+    titleRules,
+} from '../../common/validators'
 import { PublishStatus } from './course.entity'
 import { parseYoutubeId } from './youtube'
 
@@ -34,6 +39,7 @@ export const updateLessonValidator = checkSchema(
         title: { optional: true, ...titleRules },
         content: { optional: true, ...contentRules },
         ...optionalFields,
+        expectedUpdatedAt: expectedUpdatedAtField,
     },
     ['body'],
 )

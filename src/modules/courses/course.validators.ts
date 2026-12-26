@@ -1,6 +1,7 @@
 import { checkSchema, ParamSchema } from 'express-validator'
 import {
     excerptField,
+    expectedUpdatedAtField,
     paginationFields,
     slugField,
     statusField,
@@ -51,6 +52,10 @@ export const createCourseValidator = checkSchema(
 
 /** Body of a course change; every field may be left out. */
 export const updateCourseValidator = checkSchema(
-    { title: { optional: true, ...titleRules }, ...optionalFields },
+    {
+        title: { optional: true, ...titleRules },
+        ...optionalFields,
+        expectedUpdatedAt: expectedUpdatedAtField,
+    },
     ['body'],
 )

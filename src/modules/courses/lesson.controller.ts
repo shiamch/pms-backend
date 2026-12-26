@@ -2,7 +2,7 @@ import { Request, Response } from 'express'
 import { matchedData } from 'express-validator'
 import createHttpError from 'http-errors'
 import { Logger } from 'winston'
-import { LessonInput, LessonService } from './lesson.service'
+import { LessonInput, LessonService, UpdateLessonInput } from './lesson.service'
 
 /** HTTP handlers for lessons. */
 export class LessonController {
@@ -46,7 +46,7 @@ export class LessonController {
     update = async (req: Request, res: Response) => {
         // `includeOptionals` keeps explicit nulls, which clear a field.
         const { id, ...input } = matchedData<
-            Partial<LessonInput> & { id: number }
+            UpdateLessonInput & { id: number }
         >(req, { includeOptionals: true })
         const lesson = await this.lessonService.update(id, input)
         if (!lesson) {

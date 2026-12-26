@@ -176,6 +176,114 @@ describe('Courses', () => {
             expect(again.body.publishedAt).toBe(published.body.publishedAt)
         })
 
+        describe('with expectedUpdatedAt', () => {
+            const readCourse = (id: number) =>
+                request(app)
+                    .get(`/api/v1/admin/courses/${id}`)
+                    .set('Cookie', cookies)
+
+            it('save again and again from the returned version', async () => {
+                const { body } = await createCourse({ title: 'Node' })
+                let expectedUpdatedAt = body.updatedAt
+
+                for (const description of ['One', 'Two', 'Three']) {
+                    const saved = await patchCourse(body.id, {
+                        description,
+                        expectedUpdatedAt,
+                    })
+                    expect(saved.statusCode).toBe(200)
+                    expect((await readCourse(body.id)).body).toEqual(saved.body)
+                    expect(saved.body.updatedAt).not.toBe(expectedUpdatedAt)
+                    expectedUpdatedAt = saved.body.updatedAt
+                }
+            })
+
+            it('answer 409 to an older version and change nothing', async () => {
+                const { body } = await createCourse({ title: 'Node' })
+                const newer = await patchCourse(body.id, {
+                    description: 'Newer',
+                })
+
+                const late = await patchCourse(body.id, {
+                    title: 'Late',
+                    description: 'Older',
+                    expectedUpdatedAt: body.updatedAt,
+                })
+
+                expect(late.statusCode).toBe(409)
+                expect(late.body.errors).toMatchObject([
+                    {
+                        msg: 'This changed elsewhere since you opened it.',
+                        location: 'server',
+                    },
+                ])
+                expect((await readCourse(body.id)).body).toEqual(newer.body)
+            })
+
+            it('let only one of two saves at once through', async () => {
+                const { body } = await createCourse({ title: 'Node' })
+
+                const responses = await Promise.all(
+                    ['A', 'B'].map((description) =>
+                        patchCourse(body.id, {
+                            description,
+                            expectedUpdatedAt: body.updatedAt,
+                        }),
+                    ),
+                )
+
+                expect(responses.map((r) => r.statusCode).sort()).toEqual([
+                    200, 409,
+                ])
+            })
+
+            it('reject an invalid date', async () => {
+                const { body } = await createCourse({ title: 'Node' })
+
+                const response = await patchCourse(body.id, {
+                    title: 'x',
+                    expectedUpdatedAt: 'yesterday',
+                })
+
+                expect(response.statusCode).toBe(400)
+                expect(response.body.errors[0].path).toBe('expectedUpdatedAt')
+            })
+
+            it('is not a change by itself', async () => {
+                const { body } = await createCourse({ title: 'Node' })
+
+                const response = await patchCourse(body.id, {
+                    expectedUpdatedAt: body.updatedAt,
+                })
+
+                expect(response.statusCode).toBe(200)
+                expect(response.body).toEqual(body)
+            })
+
+            it('still matches after the outline changed', async () => {
+                const { body } = await createCourse({ title: 'Node' })
+                const first = await addSection(body.id, 'Basics', 1)
+                const second = await addSection(body.id, 'Later', 2)
+                await request(app)
+                    .put(`/api/v1/admin/courses/${body.id}/outline`)
+                    .set('Cookie', cookies)
+                    .send({
+                        sections: [
+                            { id: second.id, lessonIds: [] },
+                            { id: first.id, lessonIds: [] },
+                        ],
+                    })
+                    .expect(200)
+
+                const response = await patchCourse(body.id, {
+                    title: 'Node 2',
+                    expectedUpdatedAt: body.updatedAt,
+                })
+
+                expect(response.statusCode).toBe(200)
+            })
+        })
+
         it('list drafts too, without descriptions, filterable by status', async () => {
             await createCourse({ title: 'Draft', description: 'long' })
             await createCourse({ title: 'Live', status: 'published' })

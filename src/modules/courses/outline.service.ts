@@ -1,24 +1,14 @@
 import createHttpError from 'http-errors'
 import { DataSource, EntityManager } from 'typeorm'
 import { CourseSection } from './course-section.entity'
-import { Course } from './course.entity'
 import { CourseDetail, CourseService, OutlineSection } from './course.service'
 import { Lesson } from './lesson.entity'
+import { lockCourse } from './lock-course'
 
 /** The wanted order of every section and lesson of a course. */
 export interface OutlineInput {
     sections: { id: number; lessonIds: number[] }[]
 }
-
-/**
- * Locks the course row until the transaction ends, so changes to one course's
- * outline run one at a time. Null if the course does not exist.
- */
-export const lockCourse = (manager: EntityManager, courseId: number) =>
-    manager.getRepository(Course).findOne({
-        where: { id: courseId },
-        lock: { mode: 'pessimistic_write' },
-    })
 
 /** True when `given` lists each of the `actual` ids exactly once. */
 const listsExactly = (given: number[], actual: { id: number }[]) => {

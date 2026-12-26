@@ -65,6 +65,24 @@ export const slugField: ParamSchema = {
     isLength: { options: { max: 200 } },
 }
 
+const ISO_DATE =
+    /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/
+
+const isIsoDate = (value: unknown) =>
+    typeof value === 'string' &&
+    ISO_DATE.test(value) &&
+    !Number.isNaN(Date.parse(value))
+
+/** Optional ISO date of the version a change started from, as a Date. */
+export const expectedUpdatedAtField: ParamSchema = {
+    optional: true,
+    custom: {
+        options: isIsoDate,
+        errorMessage: 'Expected version must be an ISO date',
+    },
+    customSanitizer: { options: (value: string) => new Date(value) },
+}
+
 /** Optional excerpt; `null` is accepted. */
 export const excerptField: ParamSchema = {
     optional: { options: { values: 'null' } },

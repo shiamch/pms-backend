@@ -1,9 +1,11 @@
-import { Brackets, DataSource, Not } from 'typeorm'
+import { Brackets, DataSource, EntityManager, Not } from 'typeorm'
 import { Paginated, PaginationQuery } from '../../common/types'
 import { uniqueSlug } from '../../common/uniqueSlug'
 import { CourseSection } from './course-section.entity'
 import { Course, PublishStatus } from './course.entity'
+import { assertExpectedVersion, ExpectedVersion } from './expected-version'
 import { Lesson } from './lesson.entity'
+import { lockCourse } from './lock-course'
 
 export interface CreateCourseInput {
     title: string
@@ -14,7 +16,7 @@ export interface CreateCourseInput {
     status?: PublishStatus
 }
 
-export type UpdateCourseInput = Partial<CreateCourseInput>
+export type UpdateCourseInput = Partial<CreateCourseInput> & ExpectedVersion
 
 export interface ListCoursesQuery extends PaginationQuery {
     q?: string
@@ -104,23 +106,24 @@ const toOutlineLesson = (lesson: Lesson): OutlineLesson => ({
     hasVideo: lesson.youtubeVideoId !== null,
 })
 
+/** Returns a slug based on `source` that no other course uses. */
+const courseSlug = (
+    manager: EntityManager,
+    source: string,
+    excludeId?: number,
+) =>
+    uniqueSlug(source, 'course', (slug) =>
+        manager.getRepository(Course).exists({
+            where: { slug, ...(excludeId ? { id: Not(excludeId) } : {}) },
+        }),
+    )
+
 export class CourseService {
     constructor(private readonly dataSource: DataSource) {}
 
     private get courses() {
         return this.dataSource.getRepository(Course)
     }
-
-    /** Returns a slug based on `source` that no other course uses. */
-    private uniqueSlug = (source: string, excludeId?: number) =>
-        uniqueSlug(source, 'course', (slug) =>
-            this.courses.exists({
-                where: {
-                    slug,
-                    ...(excludeId ? { id: Not(excludeId) } : {}),
-                },
-            }),
-        )
 
     /** Lesson count and reading minutes per course, computed in SQL. */
     private lessonStats = async (
@@ -213,7 +216,10 @@ export class CourseService {
         const course = await this.courses.save(
             this.courses.create({
                 title: input.title,
-                slug: await this.uniqueSlug(input.slug ?? input.title),
+                slug: await courseSlug(
+                    this.dataSource.manager,
+                    input.slug ?? input.title,
+                ),
                 excerpt: input.excerpt ?? null,
                 description: input.description ?? null,
                 coverImageUrl: input.coverImageUrl ?? null,
@@ -225,27 +231,35 @@ export class CourseService {
         return this.toDetail(course, { publicOnly: false })
     }
 
-    /** Updates a course. Returns null if it does not exist. */
+    /**
+     * Updates a course. Returns null if it does not exist. Throws 409 if it is
+     * no longer the version named by `expectedUpdatedAt`.
+     */
     update = async (
         id: number,
         input: UpdateCourseInput,
     ): Promise<CourseDetail | null> => {
-        const course = await this.courses.findOneBy({ id })
-        if (!course) return null
+        const { slug, expectedUpdatedAt, ...changes } = input
+        const saved = await this.dataSource.transaction(async (manager) => {
+            const course = await lockCourse(manager, id)
+            if (!course) return null
+            assertExpectedVersion(course, expectedUpdatedAt)
 
-        const { slug, ...changes } = input
-        if (slug !== undefined && slug !== course.slug) {
-            course.slug = await this.uniqueSlug(slug, id)
-        }
-        // Omitted fields are absent from `changes`; `null` clears a field.
-        this.courses.merge(course, changes)
-        if (course.status === PublishStatus.PUBLISHED && !course.publishedAt) {
-            course.publishedAt = new Date()
-        }
-
-        return this.toDetail(await this.courses.save(course), {
-            publicOnly: false,
+            if (slug !== undefined && slug !== course.slug) {
+                course.slug = await courseSlug(manager, slug, id)
+            }
+            const courses = manager.getRepository(Course)
+            // Omitted fields are absent from `changes`; `null` clears a field.
+            courses.merge(course, changes)
+            if (
+                course.status === PublishStatus.PUBLISHED &&
+                !course.publishedAt
+            ) {
+                course.publishedAt = new Date()
+            }
+            return courses.save(course)
         })
+        return saved && this.toDetail(saved, { publicOnly: false })
     }
 
     /** Lists courses, published ones by publish date and the rest newest first. */

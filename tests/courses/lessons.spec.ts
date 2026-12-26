@@ -4,7 +4,12 @@ import app from '../../src/app'
 import { AppDataSource } from '../../src/config/data-source'
 import { LessonService } from '../../src/modules/courses/lesson.service'
 import { Lesson } from '../../src/modules/courses/lesson.entity'
-import { createOwner, loginAsOwner, resetDatabase } from '../utils'
+import {
+    createOwner,
+    createStudentSession,
+    loginAsOwner,
+    resetDatabase,
+} from '../utils'
 
 const VIDEO_URL = 'https://youtu.be/dQw4w9WgXcQ'
 
@@ -226,6 +231,222 @@ describe('Lessons', () => {
 
             expect(published.body.publishedAt).not.toBeNull()
             expect(again.body.publishedAt).toBe(published.body.publishedAt)
+        })
+
+        describe('with expectedUpdatedAt', () => {
+            const conflict = 'This changed elsewhere since you opened it.'
+
+            const seedLesson = async () => {
+                const course = await seedCourse('Node')
+                const { body } = await createLesson(course.sectionId)
+                return { course, lesson: body }
+            }
+
+            it('save again and again from the returned version', async () => {
+                const { lesson } = await seedLesson()
+                let expectedUpdatedAt = lesson.updatedAt
+
+                for (const content of ['One', 'Two', 'Three']) {
+                    const saved = await patchLesson(lesson.id, {
+                        content,
+                        expectedUpdatedAt,
+                    })
+                    const read = await admin('get', `/lessons/${lesson.id}`)
+                    expect(saved.statusCode).toBe(200)
+                    expect(read.body).toEqual(saved.body)
+                    expect(saved.body.updatedAt).not.toBe(expectedUpdatedAt)
+                    expectedUpdatedAt = saved.body.updatedAt
+                }
+            })
+
+            it('answer 409 to an older version and change nothing', async () => {
+                const { lesson } = await seedLesson()
+                const newer = await patchLesson(lesson.id, { content: 'Newer' })
+
+                const late = await patchLesson(lesson.id, {
+                    title: 'Late',
+                    content: 'Older',
+                    expectedUpdatedAt: lesson.updatedAt,
+                })
+                const stored = await admin('get', `/lessons/${lesson.id}`)
+
+                expect(late.statusCode).toBe(409)
+                expect(late.body.errors).toMatchObject([
+                    { msg: conflict, location: 'server' },
+                ])
+                expect(stored.body).toEqual(newer.body)
+            })
+
+            it('let only one of two saves at once through', async () => {
+                const { lesson } = await seedLesson()
+
+                const responses = await Promise.all(
+                    ['A', 'B'].map((content) =>
+                        patchLesson(lesson.id, {
+                            content,
+                            expectedUpdatedAt: lesson.updatedAt,
+                        }),
+                    ),
+                )
+
+                expect(responses.map((r) => r.statusCode).sort()).toEqual([
+                    200, 409,
+                ])
+            })
+
+            it.each([null, '', 'yesterday', '2026-W01-1', 5, ['2026-01-01']])(
+                'reject %j',
+                async (expectedUpdatedAt) => {
+                    const { lesson } = await seedLesson()
+
+                    const response = await patchLesson(lesson.id, {
+                        content: 'x',
+                        expectedUpdatedAt,
+                    })
+
+                    expect(response.statusCode).toBe(400)
+                    expect(response.body.errors[0].path).toMatch(
+                        /^expectedUpdatedAt/,
+                    )
+                },
+            )
+
+            it('is not a change by itself', async () => {
+                const { lesson } = await seedLesson()
+
+                const response = await patchLesson(lesson.id, {
+                    expectedUpdatedAt: lesson.updatedAt,
+                })
+
+                expect(response.statusCode).toBe(200)
+                expect(response.body).toEqual(lesson)
+            })
+
+            it('still matches after the lesson is moved and completed', async () => {
+                const { course, lesson } = await seedLesson()
+                const live = await patchLesson(lesson.id, {
+                    status: 'published',
+                })
+                const other = await admin(
+                    'post',
+                    `/courses/${course.id}/sections`,
+                ).send({ title: 'Next' })
+                const moved = await request(app)
+                    .put(`/api/v1/admin/courses/${course.id}/outline`)
+                    .set('Cookie', cookies)
+                    .send({
+                        sections: [
+                            { id: other.body.id, lessonIds: [lesson.id] },
+                            { id: course.sectionId, lessonIds: [] },
+                        ],
+                    })
+                const student = await createStudentSession(connection)
+                const completed = await request(app)
+                    .put(`/api/v1/student/lessons/${lesson.id}/completion`)
+                    .set('Cookie', student.cookies)
+
+                const response = await patchLesson(lesson.id, {
+                    content: 'After the move',
+                    expectedUpdatedAt: live.body.updatedAt,
+                })
+
+                expect(moved.statusCode).toBe(200)
+                expect(completed.statusCode).toBeLessThan(300)
+                expect(response.statusCode).toBe(200)
+                expect(response.body.sectionId).toBe(other.body.id)
+            })
+        })
+
+        describe('that are blank', () => {
+            const blankError = [
+                {
+                    type: 'field',
+                    path: 'content',
+                    msg: 'Add some text or a video before publishing.',
+                    location: 'body',
+                },
+            ]
+            const published = { status: 'published' }
+
+            /** Creates a lesson and returns its id. */
+            const seedId = async (body: Record<string, unknown>) => {
+                const course = await seedCourse('Node')
+                const response = await createLesson(course.sectionId, body)
+                return response.body.id as number
+            }
+
+            const expectRefused = (response: request.Response) => {
+                expect(response.statusCode).toBe(400)
+                expect(response.body.errors).toEqual(blankError)
+            }
+
+            it('stay allowed as drafts and with only a video', async () => {
+                const { sectionId } = await seedCourse('Node')
+                const draft = await createLesson(sectionId, { content: ' \n' })
+                const video = await createLesson(sectionId, {
+                    ...published,
+                    content: '',
+                    youtubeUrl: VIDEO_URL,
+                })
+
+                expect(draft.statusCode).toBe(201)
+                expect(video.statusCode).toBe(201)
+            })
+
+            it('cannot be created published', async () => {
+                const { sectionId } = await seedCourse('Node')
+
+                expectRefused(
+                    await createLesson(sectionId, {
+                        ...published,
+                        content: ' \n\t',
+                    }),
+                )
+                expect(await connection.getRepository(Lesson).count()).toBe(0)
+            })
+
+            it('cannot be published by status alone', async () => {
+                const id = await seedId({ content: ' ' })
+
+                expectRefused(await patchLesson(id, published))
+                const stored = await admin('get', `/lessons/${id}`)
+                expect(stored.body).toMatchObject({
+                    status: 'draft',
+                    publishedAt: null,
+                })
+            })
+
+            it('cannot result from clearing a published lesson', async () => {
+                const id = await seedId(published)
+
+                expectRefused(await patchLesson(id, { content: '  ' }))
+                const stored = await admin('get', `/lessons/${id}`)
+                expect(stored.body.content).toBe('Hello')
+            })
+
+            it('cannot result from removing the only video', async () => {
+                const id = await seedId({
+                    ...published,
+                    content: '',
+                    youtubeUrl: VIDEO_URL,
+                })
+
+                expectRefused(await patchLesson(id, { youtubeUrl: null }))
+            })
+
+            it.each([
+                { content: 'Text' },
+                { youtubeUrl: VIDEO_URL },
+                { status: 'draft' },
+            ])('can be repaired with %j', async (body) => {
+                const id = await seedId(published)
+                await connection
+                    .getRepository(Lesson)
+                    .update({ id }, { content: '' })
+
+                expectRefused(await patchLesson(id, { title: 'Still blank' }))
+                expect((await patchLesson(id, body)).statusCode).toBe(200)
+            })
         })
 
         it('delete a lesson', async () => {
