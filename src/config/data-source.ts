@@ -16,6 +16,10 @@ import { Budget } from '../modules/expenses/budgets/budget.entity'
 import { Course } from '../modules/courses/course.entity'
 import { CourseSection } from '../modules/courses/course-section.entity'
 import { Lesson } from '../modules/courses/lesson.entity'
+import { Student } from '../modules/students/student.entity'
+import { StudentIdentity } from '../modules/students/student-identity.entity'
+import { StudentSession } from '../modules/students/student-session.entity'
+import { LessonCompletion } from '../modules/students/lesson-completion.entity'
 
 // Return DATE columns as plain 'YYYY-MM-DD' strings. By default `pg` turns
 // them into a JS Date at local midnight, which shifts the day when it is
@@ -47,6 +51,10 @@ export const AppDataSource = new DataSource({
         Course,
         CourseSection,
         Lesson,
+        Student,
+        StudentIdentity,
+        StudentSession,
+        LessonCompletion,
     ],
     migrations: [path.join(__dirname, '../migration/*.{ts,js}')],
     subscribers: [],

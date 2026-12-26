@@ -1,7 +1,10 @@
 import bcrypt from 'bcrypt'
+import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 import { DataSource } from 'typeorm'
 import app from '../../src/app'
+import { SessionService } from '../../src/modules/students/session.service'
+import { Student } from '../../src/modules/students/student.entity'
 import { User } from '../../src/modules/users/user.entity'
 
 export const OWNER = {
@@ -49,4 +52,19 @@ export const loginAsOwner = async () => {
             `refreshToken=${getCookie(response, 'refreshToken')}`,
         ],
     }
+}
+
+/** Inserts a student with a live session and returns the cookie to send. */
+export const createStudentSession = async (
+    connection: DataSource,
+    overrides: Partial<Student> = {},
+) => {
+    const student = await connection.getRepository(Student).save({
+        email: `${randomUUID()}@example.com`,
+        name: 'Test Student',
+        avatarUrl: null,
+        ...overrides,
+    })
+    const token = await new SessionService(connection).create(student.id)
+    return { student, cookies: [`studentSession=${token}`] }
 }
