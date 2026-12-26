@@ -1,7 +1,8 @@
 import { checkSchema, ParamSchema } from 'express-validator'
 import { titleRules } from '../../common/validators'
 
-const idRules: ParamSchema = {
+/** One id inside a request body. */
+export const idRules: ParamSchema = {
     isInt: { options: { min: 1 }, errorMessage: 'Invalid id' },
     toInt: true,
 }

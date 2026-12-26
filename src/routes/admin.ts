@@ -4,6 +4,7 @@ import {
     adminCourseRouter,
     adminLessonRouter,
     adminSectionRouter,
+    adminTrashRouter,
 } from '../modules/courses/course.routes'
 import {
     expenseCategoryRouter,
@@ -24,6 +25,7 @@ adminRouter.use('/blogs', adminBlogRouter)
 adminRouter.use('/courses', adminCourseRouter)
 adminRouter.use('/course-sections', adminSectionRouter)
 adminRouter.use('/lessons', adminLessonRouter)
+adminRouter.use('/trash', adminTrashRouter)
 adminRouter.use('/expense-categories', expenseCategoryRouter)
 adminRouter.use('/products', productRouter)
 adminRouter.use('/expenses', expenseRouter)

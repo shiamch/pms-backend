@@ -77,20 +77,35 @@ const lessonSlug = (
                 slug,
                 ...(excludeId ? { id: Not(excludeId) } : {}),
             },
+            // A trashed lesson keeps its slug, so it can come back at its address.
+            withDeleted: true,
         }),
     )
 
 const videoId = (youtubeUrl: string | null | undefined) =>
     youtubeUrl ? parseYoutubeId(youtubeUrl) : null
 
-/** Throws 400 if a published lesson would have neither text nor a video. */
-const assertPublishable = ({
-    status,
+/** True if a lesson has neither text nor a video, so it cannot be published. */
+export const isBlankLesson = ({
     content,
     youtubeVideoId,
-}: Pick<Lesson, 'status' | 'content' | 'youtubeVideoId'>) => {
-    if (status !== PublishStatus.PUBLISHED) return
-    if (content.trim() || youtubeVideoId) return
+}: Pick<Lesson, 'content' | 'youtubeVideoId'>) =>
+    !content.trim() && !youtubeVideoId
+
+/** Sets the status, and the publish date the first time it is published. */
+export const setStatus = (lesson: Lesson, status: PublishStatus) => {
+    lesson.status = status
+    if (status === PublishStatus.PUBLISHED && !lesson.publishedAt) {
+        lesson.publishedAt = new Date()
+    }
+}
+
+/** Throws 400 if a published lesson would have neither text nor a video. */
+const assertPublishable = (
+    lesson: Pick<Lesson, 'status' | 'content' | 'youtubeVideoId'>,
+) => {
+    if (lesson.status !== PublishStatus.PUBLISHED) return
+    if (!isBlankLesson(lesson)) return
     throw new FieldError(
         'content',
         'Add some text or a video before publishing.',
@@ -108,10 +123,7 @@ const applyChanges = (
         lesson.readingMinutes = readingMinutes(content)
     }
     if (youtubeUrl !== undefined) lesson.youtubeVideoId = videoId(youtubeUrl)
-    if (status !== undefined) lesson.status = status
-    if (lesson.status === PublishStatus.PUBLISHED && !lesson.publishedAt) {
-        lesson.publishedAt = new Date()
-    }
+    if (status !== undefined) setStatus(lesson, status)
 }
 
 /** Lesson content, for the owner and for visitors. */
@@ -133,14 +145,17 @@ export class LessonService {
             const { content } = input
             assertPublishable({ status, content, youtubeVideoId })
 
-            const section = await manager
-                .getRepository(CourseSection)
-                .findOneBy({ id: sectionId })
-            if (!section) {
+            const sections = manager.getRepository(CourseSection)
+            const section = await sections.findOneBy({ id: sectionId })
+            // Look again after the lock: it may be in the trash by then.
+            if (
+                !section ||
+                !(await lockCourse(manager, section.courseId)) ||
+                !(await sections.existsBy({ id: sectionId }))
+            ) {
                 throw createHttpError(404, 'Section not found')
             }
             const { courseId } = section
-            await lockCourse(manager, courseId)
 
             const lessons = manager.getRepository(Lesson)
             const last = await lessons.maximum('position', { sectionId })
@@ -177,8 +192,9 @@ export class LessonService {
         this.dataSource.transaction(async (manager) => {
             const lessons = manager.getRepository(Lesson)
             const found = await lessons.findOneBy({ id })
-            if (!found) return null
-            await lockCourse(manager, found.courseId)
+            if (!found || !(await lockCourse(manager, found.courseId))) {
+                return null
+            }
             // Read again: the outline may have changed while waiting.
             const lesson = await lessons.findOneBy({ id })
             if (!lesson) return null
@@ -196,12 +212,6 @@ export class LessonService {
             assertPublishable(lesson)
             return toDetail(await lessons.save(lesson))
         })
-
-    /** Deletes a lesson. True if it existed. */
-    delete = async (id: number) => {
-        const result = await this.lessons.delete({ id })
-        return (result.affected ?? 0) > 0
-    }
 
     /** Admin view of a lesson, or null. */
     findById = async (id: number): Promise<LessonDetail | null> => {

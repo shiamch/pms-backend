@@ -115,6 +115,8 @@ const courseSlug = (
     uniqueSlug(source, 'course', (slug) =>
         manager.getRepository(Course).exists({
             where: { slug, ...(excludeId ? { id: Not(excludeId) } : {}) },
+            // A trashed course keeps its slug, so it can come back at its address.
+            withDeleted: true,
         }),
     )
 
@@ -325,11 +327,5 @@ export class CourseService {
         })
         if (!course) return null
         return this.toDetail(course, { publicOnly: true })
-    }
-
-    /** Deletes a course with its sections and lessons. True if it existed. */
-    delete = async (id: number) => {
-        const result = await this.courses.delete({ id })
-        return (result.affected ?? 0) > 0
     }
 }

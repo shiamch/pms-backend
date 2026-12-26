@@ -325,7 +325,7 @@ describe('Courses', () => {
             ])
         })
 
-        it('delete a course with its sections and lessons', async () => {
+        it('move a course with its sections and lessons to the trash', async () => {
             const course = await seedOutline()
             const remove = () =>
                 request(app)

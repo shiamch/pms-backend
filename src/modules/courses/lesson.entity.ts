@@ -1,6 +1,7 @@
 import {
     Column,
     CreateDateColumn,
+    DeleteDateColumn,
     Entity,
     Index,
     JoinColumn,
@@ -73,4 +74,8 @@ export class Lesson {
 
     @UpdateDateColumn({ type: 'timestamptz' })
     updatedAt!: Date
+
+    /** When it was moved to the trash; null while it is live. Normal reads leave trashed rows out. */
+    @DeleteDateColumn({ type: 'timestamptz' })
+    deletedAt!: Date | null
 }
