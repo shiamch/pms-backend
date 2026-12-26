@@ -5,55 +5,86 @@ It is a modular monolith built with Express 5, TypeScript, TypeORM and PostgreSQ
 
 ## Authorization model
 
-There is exactly **one user: the owner**, who is the admin.
+There is exactly **one admin: the owner**. Readers can sign in as **students**.
 
-- Logged in = admin. Not logged in = public visitor.
+- Owner logged in = admin. Everyone else can only use the public and student routes.
 - No roles, no permissions, no `/register` route.
 - The owner account is created by `pnpm seed:admin` from the `ADMIN_*` env variables.
 - Login is rate limited (5 failed attempts per 15 minutes per IP).
 
+Students are kept in their own table, separate from the owner's `users`:
+
+- Reading never needs an account. Signing in only saves which lessons are complete.
+- They sign in with Google; the first sign-in creates the student. An unverified email is refused.
+- Their session is a random token in the `studentSession` cookie (30 days), stored hashed.
+  Admin routes only accept the owner's JWTs, so a student session never opens one.
+- Sign-in is rate limited (30 requests per 15 minutes per IP).
+
 ## Routes
 
-| Method | Path                                                               | Auth                         |
-| ------ | ------------------------------------------------------------------ | ---------------------------- |
-| POST   | `/api/v1/auth/login`                                               | public                       |
-| GET    | `/api/v1/auth/self`                                                | owner                        |
-| POST   | `/api/v1/auth/refresh`                                             | refresh cookie               |
-| POST   | `/api/v1/auth/logout`                                              | owner                        |
-| GET    | `/api/v1/blogs?currentPage&perPage&q`                              | public, published only       |
-| GET    | `/api/v1/blogs/:slug`                                              | public, published only       |
-| GET    | `/api/v1/admin/blogs?currentPage&perPage&q&status`                 | owner                        |
-| GET    | `/api/v1/admin/blogs/:id`                                          | owner                        |
-| POST   | `/api/v1/admin/blogs`                                              | owner                        |
-| PATCH  | `/api/v1/admin/blogs/:id`                                          | owner                        |
-| DELETE | `/api/v1/admin/blogs/:id`                                          | owner                        |
-| GET    | `/api/v1/admin/expense-categories?isActive`                        | owner                        |
-| POST   | `/api/v1/admin/expense-categories`                                 | owner                        |
-| PATCH  | `/api/v1/admin/expense-categories/:id`                             | owner                        |
-| DELETE | `/api/v1/admin/expense-categories/:id`                             | owner, 409 if in use         |
-| GET    | `/api/v1/admin/products?currentPage&perPage&q&categoryId&isActive` | owner                        |
-| GET    | `/api/v1/admin/products/:id`                                       | owner                        |
-| POST   | `/api/v1/admin/products`                                           | owner                        |
-| PATCH  | `/api/v1/admin/products/:id`                                       | owner                        |
-| DELETE | `/api/v1/admin/products/:id`                                       | owner, 409 if in use         |
-| GET    | `/api/v1/admin/expenses?currentPage&perPage&month`                 | owner                        |
-| GET    | `/api/v1/admin/expenses/:id`                                       | owner                        |
-| POST   | `/api/v1/admin/expenses`                                           | owner                        |
-| PATCH  | `/api/v1/admin/expenses/:id`                                       | owner                        |
-| DELETE | `/api/v1/admin/expenses/:id`                                       | owner                        |
-| GET    | `/api/v1/admin/recurring-expenses?isActive`                        | owner                        |
-| GET    | `/api/v1/admin/recurring-expenses/:id`                             | owner                        |
-| POST   | `/api/v1/admin/recurring-expenses`                                 | owner                        |
-| PATCH  | `/api/v1/admin/recurring-expenses/:id`                             | owner                        |
-| DELETE | `/api/v1/admin/recurring-expenses/:id`                             | owner                        |
-| POST   | `/api/v1/admin/recurring-expenses/:id/pay`                         | owner, 409 if month answered |
-| POST   | `/api/v1/admin/recurring-expenses/:id/skip`                        | owner, 409 if month answered |
-| DELETE | `/api/v1/admin/recurring-expenses/:id/occurrences/:month`          | owner, undo a skip           |
-| GET    | `/api/v1/admin/budgets?month`                                      | owner                        |
-| PUT    | `/api/v1/admin/budgets/:month`                                     | owner, replaces the month    |
-| POST   | `/api/v1/admin/budgets/:month/copy-previous`                       | owner                        |
-| GET    | `/api/v1/admin/expense-reports/dashboard?month`                    | owner                        |
-| GET    | `/api/v1/admin/expense-reports/weekly?month`                       | owner, weeks start Saturday  |
+| Method | Path                                                               | Auth                            |
+| ------ | ------------------------------------------------------------------ | ------------------------------- |
+| POST   | `/api/v1/auth/login`                                               | public                          |
+| GET    | `/api/v1/auth/self`                                                | owner                           |
+| POST   | `/api/v1/auth/refresh`                                             | refresh cookie                  |
+| POST   | `/api/v1/auth/logout`                                              | owner                           |
+| GET    | `/api/v1/student-auth/google?returnTo`                             | public, redirects to Google     |
+| GET    | `/api/v1/student-auth/google/callback`                             | public, redirects to the site   |
+| GET    | `/api/v1/student/self`                                             | public, `null` when signed out  |
+| POST   | `/api/v1/student/logout`                                           | public                          |
+| GET    | `/api/v1/student/courses/:slug/progress`                           | student                         |
+| PUT    | `/api/v1/student/lessons/:id/completion`                           | student                         |
+| DELETE | `/api/v1/student/lessons/:id/completion`                           | student                         |
+| GET    | `/api/v1/blogs?currentPage&perPage&q`                              | public, published only          |
+| GET    | `/api/v1/blogs/:slug`                                              | public, published only          |
+| GET    | `/api/v1/admin/blogs?currentPage&perPage&q&status`                 | owner                           |
+| GET    | `/api/v1/admin/blogs/:id`                                          | owner                           |
+| POST   | `/api/v1/admin/blogs`                                              | owner                           |
+| PATCH  | `/api/v1/admin/blogs/:id`                                          | owner                           |
+| DELETE | `/api/v1/admin/blogs/:id`                                          | owner                           |
+| GET    | `/api/v1/courses?currentPage&perPage&q`                            | public, published only          |
+| GET    | `/api/v1/courses/:slug`                                            | public, outline without content |
+| GET    | `/api/v1/courses/:slug/lessons/:lessonSlug`                        | public, published only          |
+| GET    | `/api/v1/admin/courses?currentPage&perPage&q&status`               | owner                           |
+| GET    | `/api/v1/admin/courses/:id`                                        | owner, full outline             |
+| POST   | `/api/v1/admin/courses`                                            | owner                           |
+| PATCH  | `/api/v1/admin/courses/:id`                                        | owner, 409 if changed elsewhere |
+| DELETE | `/api/v1/admin/courses/:id`                                        | owner, with its lessons         |
+| PUT    | `/api/v1/admin/courses/:id/outline`                                | owner, 409 if outline changed   |
+| POST   | `/api/v1/admin/courses/:id/sections`                               | owner                           |
+| PATCH  | `/api/v1/admin/course-sections/:id`                                | owner                           |
+| DELETE | `/api/v1/admin/course-sections/:id`                                | owner, with its lessons         |
+| POST   | `/api/v1/admin/course-sections/:id/lessons`                        | owner                           |
+| GET    | `/api/v1/admin/lessons/:id`                                        | owner                           |
+| PATCH  | `/api/v1/admin/lessons/:id`                                        | owner, 409 if changed elsewhere |
+| DELETE | `/api/v1/admin/lessons/:id`                                        | owner                           |
+| GET    | `/api/v1/admin/expense-categories?isActive`                        | owner                           |
+| POST   | `/api/v1/admin/expense-categories`                                 | owner                           |
+| PATCH  | `/api/v1/admin/expense-categories/:id`                             | owner                           |
+| DELETE | `/api/v1/admin/expense-categories/:id`                             | owner, 409 if in use            |
+| GET    | `/api/v1/admin/products?currentPage&perPage&q&categoryId&isActive` | owner                           |
+| GET    | `/api/v1/admin/products/:id`                                       | owner                           |
+| POST   | `/api/v1/admin/products`                                           | owner                           |
+| PATCH  | `/api/v1/admin/products/:id`                                       | owner                           |
+| DELETE | `/api/v1/admin/products/:id`                                       | owner, 409 if in use            |
+| GET    | `/api/v1/admin/expenses?currentPage&perPage&month`                 | owner                           |
+| GET    | `/api/v1/admin/expenses/:id`                                       | owner                           |
+| POST   | `/api/v1/admin/expenses`                                           | owner                           |
+| PATCH  | `/api/v1/admin/expenses/:id`                                       | owner                           |
+| DELETE | `/api/v1/admin/expenses/:id`                                       | owner                           |
+| GET    | `/api/v1/admin/recurring-expenses?isActive`                        | owner                           |
+| GET    | `/api/v1/admin/recurring-expenses/:id`                             | owner                           |
+| POST   | `/api/v1/admin/recurring-expenses`                                 | owner                           |
+| PATCH  | `/api/v1/admin/recurring-expenses/:id`                             | owner                           |
+| DELETE | `/api/v1/admin/recurring-expenses/:id`                             | owner                           |
+| POST   | `/api/v1/admin/recurring-expenses/:id/pay`                         | owner, 409 if month answered    |
+| POST   | `/api/v1/admin/recurring-expenses/:id/skip`                        | owner, 409 if month answered    |
+| DELETE | `/api/v1/admin/recurring-expenses/:id/occurrences/:month`          | owner, undo a skip              |
+| GET    | `/api/v1/admin/budgets?month`                                      | owner                           |
+| PUT    | `/api/v1/admin/budgets/:month`                                     | owner, replaces the month       |
+| POST   | `/api/v1/admin/budgets/:month/copy-previous`                       | owner                           |
+| GET    | `/api/v1/admin/expense-reports/dashboard?month`                    | owner                           |
+| GET    | `/api/v1/admin/expense-reports/weekly?month`                       | owner, weeks start Saturday     |
 
 Everything under `/api/v1/admin` is protected once, at group level, in `src/app.ts`.
 Lists return `{ data, total, currentPage, perPage }`.
@@ -62,6 +93,10 @@ Expense amounts are integers in poisha (৳125.50 = `12550`). "Today" and "this 
 Tokens: an HS256 access token and a refresh token, both sent as httpOnly cookies.
 The access token is also accepted as `Authorization: Bearer <token>`.
 Refresh tokens are stored in the database and rotated on every refresh.
+
+A course or lesson `PATCH` may send `expectedUpdatedAt`, the `updatedAt` of the copy that was
+edited. If the stored one differs, the answer is 409 and nothing changes. Without the field there
+is no check. A lesson needs text or a video to be published.
 
 ## Project structure
 
@@ -74,6 +109,9 @@ src/
     auth/            login, refresh, logout, tokens
     users/           owner account
     blogs/           blog posts (draft | published)
+    courses/         text courses: sections, lessons and their order
+    students/        student sessions and lesson progress
+      oauth/         sign in with Google
     expenses/        personal expenses
       catalog/       expense categories and products
       expenses/      expenses and their items (money in poisha)
@@ -105,6 +143,20 @@ pnpm dev
 ```
 
 Env files are picked by `NODE_ENV` (`.env.dev`, `.env.test`, `.env.prod`).
+
+With `NODE_ENV=prod` the server, the migrations and `seed:admin` stop at startup if
+`FRONTEND_URL` is missing, or if `GOOGLE_CLIENT_ID` is set without `GOOGLE_REDIRECT_URI`.
+In dev and test both fall back to localhost.
+
+### Google sign-in (optional)
+
+Without these values everything else works, and signing in shows "unavailable".
+
+1. In Google Cloud, create an OAuth client of type "Web application".
+2. Add the value of `GOOGLE_REDIRECT_URI` to its authorized redirect URIs, exactly as written.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. Set `FRONTEND_URL` to the address of the site (always required in production). The API host
+   must be inside `MAIN_DOMAIN`, or the browser drops the sign-in cookie.
 
 ## Scripts
 

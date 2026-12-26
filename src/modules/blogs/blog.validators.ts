@@ -1,66 +1,34 @@
-import { checkSchema, ParamSchema } from 'express-validator'
-import { paginationFields } from '../../common/validators'
+import { checkSchema } from 'express-validator'
+import {
+    excerptField,
+    paginationFields,
+    slugField,
+    statusField,
+    titleRules,
+} from '../../common/validators'
 import { BlogStatus } from './blog.entity'
-import { SLUG_PATTERN } from './slugify'
 
-const STATUSES = Object.values(BlogStatus)
-
-const statusField: ParamSchema = {
-    optional: true,
-    isIn: {
-        options: [STATUSES],
-        errorMessage: `Status must be one of: ${STATUSES.join(', ')}`,
-    },
-}
-
-const slugField: ParamSchema = {
-    optional: true,
-    trim: true,
-    toLowerCase: true,
-    matches: {
-        options: SLUG_PATTERN,
-        errorMessage: 'Slug may contain only letters, numbers and dashes',
-    },
-    isLength: { options: { max: 200 } },
-}
-
-const excerptField: ParamSchema = {
-    optional: { options: { values: 'null' } },
-    isString: true,
-    trim: true,
-    isLength: {
-        options: { max: 500 },
-        errorMessage: 'Excerpt must be at most 500 characters',
-    },
-}
+const status = statusField(Object.values(BlogStatus))
 
 export const listBlogsValidator = checkSchema(
     {
         ...paginationFields,
         q: { optional: true, isString: true, trim: true },
-        status: statusField,
+        status,
     },
     ['query'],
 )
 
 export const createBlogValidator = checkSchema(
     {
-        title: {
-            isString: { errorMessage: 'Title is required' },
-            trim: true,
-            notEmpty: { errorMessage: 'Title is required' },
-            isLength: {
-                options: { max: 200 },
-                errorMessage: 'Title must be at most 200 characters',
-            },
-        },
+        title: titleRules,
         content: {
             isString: { errorMessage: 'Content is required' },
             notEmpty: { errorMessage: 'Content is required' },
         },
         slug: slugField,
         excerpt: excerptField,
-        status: statusField,
+        status,
     },
     ['body'],
 )
@@ -81,7 +49,7 @@ export const updateBlogValidator = checkSchema(
         },
         slug: slugField,
         excerpt: excerptField,
-        status: statusField,
+        status,
     },
     ['body'],
 )
