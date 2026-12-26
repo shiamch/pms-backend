@@ -30,6 +30,34 @@ const address = (name: string, localDefault: string, needed = true): string => {
     return process.env[name] || localDefault
 }
 
+const SMTP_VARIABLES = [
+    'SMTP_HOST',
+    'SMTP_PORT',
+    'SMTP_USER',
+    'SMTP_PASSWORD',
+    'MAIL_FROM',
+] as const
+
+/** Values for sending mail: all of them, or null when none is set. */
+const smtp = () => {
+    const missing = SMTP_VARIABLES.filter((name) => !process.env[name])
+    if (missing.length === SMTP_VARIABLES.length) return null
+    if (missing.length > 0) {
+        throw new Error(`Missing required env variable: ${missing.join(', ')}`)
+    }
+    const port = Number(process.env.SMTP_PORT)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error('SMTP_PORT must be a port number')
+    }
+    return {
+        host: required('SMTP_HOST'),
+        port,
+        user: required('SMTP_USER'),
+        password: required('SMTP_PASSWORD'),
+        from: required('MAIL_FROM'),
+    }
+}
+
 export const Config = {
     PORT: Number(process.env.PORT) || 5600,
     NODE_ENV,
@@ -64,4 +92,6 @@ export const Config = {
         'http://localhost:5600/api/v1/student-auth/google/callback',
         Boolean(GOOGLE_CLIENT_ID),
     ),
+    /** Optional: without it nobody can sign up or reset a password by email. */
+    SMTP: smtp(),
 }

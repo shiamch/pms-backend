@@ -3,7 +3,8 @@ import { validationResult } from 'express-validator'
 
 /**
  * Sends a 400 with the express-validator errors if any validator
- * that ran before this middleware failed.
+ * that ran before this middleware failed. Leaves out the refused value, which
+ * can be a password.
  */
 export const validateRequest = (
     req: Request,
@@ -12,7 +13,10 @@ export const validateRequest = (
 ) => {
     const result = validationResult(req)
     if (!result.isEmpty()) {
-        res.status(400).json({ errors: result.array() })
+        const errors = result
+            .array()
+            .map((error) => ({ ...error, value: undefined }))
+        res.status(400).json({ errors })
         return
     }
     next()

@@ -319,6 +319,26 @@ describe('Google sign-in', () => {
             })
         })
 
+        it('keeps a name that was typed at signup', async () => {
+            await students().save({
+                email: 'rahim@example.com',
+                name: 'আব্দুর রহিম',
+                firstName: 'আব্দুর',
+                lastName: 'রহিম',
+                avatarUrl: null,
+            })
+
+            await signIn()
+            await signIn()
+
+            const [student, ...others] = await students().find()
+            expect(others).toEqual([])
+            expect(student).toMatchObject({
+                name: 'আব্দুর রহিম',
+                avatarUrl: GOOGLE_USER.picture,
+            })
+        })
+
         it('links a student with the same email in other letters', async () => {
             const { id } = await students().save({
                 email: 'rahim@example.com',
@@ -469,7 +489,7 @@ describe('Google sign-in', () => {
 
         it('logs a session that cannot be saved', async () => {
             const error = jest.spyOn(logger, 'error')
-            jest.spyOn(sessions(), 'insert').mockRejectedValue(
+            jest.spyOn(connection.manager, 'insert').mockRejectedValue(
                 new Error('database is down'),
             )
 

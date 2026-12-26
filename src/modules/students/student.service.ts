@@ -7,8 +7,8 @@ import { Student } from './student.entity'
 const NAME_MAX_LENGTH = 200
 const AVATAR_URL_MAX_LENGTH = 2048
 
-/** Cut by code point, as Postgres counts, so no emoji is split. */
-const cleanName = (name: string, email: string) => {
+/** A name that fits its column. Cut by code point, as Postgres counts, so no emoji is split. */
+export const cleanName = (name: string, email: string) => {
     const text = name.trim() || email.split('@')[0]!
     return [...text].slice(0, NAME_MAX_LENGTH).join('')
 }
@@ -25,7 +25,7 @@ export class StudentService {
 
     /**
      * Finds, links or creates the student of a provider account, and refreshes
-     * name and avatar. Refuses an email the provider has not verified, because
+     * avatar and name, unless the student typed a name at signup. Refuses an email the provider has not verified, because
      * an account is linked to an existing student by email.
      */
     signIn = async (
@@ -56,23 +56,28 @@ export class StudentService {
         const students = manager.getRepository(Student)
         const identities = manager.getRepository(StudentIdentity)
         const email = profile.email.toLowerCase()
-        const details = {
-            name: cleanName(profile.name, email),
+        const detailsFor = (student: Student | null) => ({
+            name: student?.firstName
+                ? student.name
+                : cleanName(profile.name, email),
             avatarUrl: cleanAvatarUrl(profile.avatarUrl),
-        }
+        })
 
         const identity = await identities.findOne({
             where: { provider, providerUserId },
             relations: { student: true },
         })
         if (identity?.student) {
-            return students.save({ ...identity.student, ...details })
+            return students.save({
+                ...identity.student,
+                ...detailsFor(identity.student),
+            })
         }
 
         const existing = await students.findOneBy({ email })
         const student = await students.save({
             ...(existing ?? { email }),
-            ...details,
+            ...detailsFor(existing),
         })
         await identities.insert({
             studentId: student.id,
