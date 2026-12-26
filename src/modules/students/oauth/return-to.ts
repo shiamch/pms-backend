@@ -29,8 +29,12 @@ const isSafe = (value: string) => {
     const decoded = decodedPath(value)
     if (decoded === null || !isSitePath(decoded)) return false
 
-    // Decoding can reveal new slashes and dots, such as `..%2Fadmin`.
-    return !ADMIN_PATH.test(path.posix.normalize(decoded))
+    // Browsers do not resolve `..%2F`, but a server may after decoding, so the
+    // path must be outside /admin both ways.
+    return (
+        !ADMIN_PATH.test(decoded) &&
+        !ADMIN_PATH.test(path.posix.normalize(decoded))
+    )
 }
 
 /**
