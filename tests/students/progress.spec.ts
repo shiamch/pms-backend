@@ -184,13 +184,15 @@ describe('Student progress', () => {
         expect([draft.statusCode, unknown.statusCode]).toEqual([404, 404])
     })
 
-    it('removes the completions of a deleted lesson', async () => {
+    it('removes the completions of a lesson only when it is deleted forever', async () => {
         const course = await seedCourse('Node')
         const id = await seedLesson(course.sectionId)
         await completion('put', id)
 
         await admin('delete', `/lessons/${id}`)
+        expect(await rows()).toBe(1)
 
+        await admin('delete', `/trash/lesson/${id}`)
         expect(await rows()).toBe(0)
     })
 })

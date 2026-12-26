@@ -134,7 +134,7 @@ describe('Course outline', () => {
             })
         })
 
-        it('are deleted with their lessons', async () => {
+        it('go to the trash with their lessons', async () => {
             const { one, c } = await seed()
 
             const removed = await admin('delete', `/course-sections/${one}`)

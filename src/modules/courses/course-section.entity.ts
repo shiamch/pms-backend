@@ -1,5 +1,6 @@
 import {
     Column,
+    DeleteDateColumn,
     Entity,
     Index,
     JoinColumn,
@@ -27,4 +28,8 @@ export class CourseSection {
 
     @Column({ type: 'integer' })
     position!: number
+
+    /** When it was moved to the trash; null while it is live. Normal reads leave trashed rows out. */
+    @DeleteDateColumn({ type: 'timestamptz' })
+    deletedAt!: Date | null
 }

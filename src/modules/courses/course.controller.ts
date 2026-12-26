@@ -75,14 +75,4 @@ export class CourseController {
         this.logger.info('Course updated', { id })
         res.json(course)
     }
-
-    remove = async (req: Request, res: Response) => {
-        const { id } = matchedData<{ id: number }>(req)
-        const deleted = await this.courseService.delete(id)
-        if (!deleted) {
-            throw createHttpError(404, 'Course not found')
-        }
-        this.logger.info('Course deleted', { id })
-        res.status(204).send()
-    }
 }

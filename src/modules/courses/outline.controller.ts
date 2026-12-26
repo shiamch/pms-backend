@@ -1,6 +1,5 @@
 import { Request, Response } from 'express'
 import { matchedData } from 'express-validator'
-import createHttpError from 'http-errors'
 import { Logger } from 'winston'
 import { OutlineInput, OutlineService } from './outline.service'
 
@@ -23,16 +22,6 @@ export class OutlineController {
         const section = await this.outlineService.renameSection(id, title)
         this.logger.info('Section renamed', { id })
         res.json(section)
-    }
-
-    removeSection = async (req: Request, res: Response) => {
-        const { id } = matchedData<{ id: number }>(req)
-        const deleted = await this.outlineService.deleteSection(id)
-        if (!deleted) {
-            throw createHttpError(404, 'Section not found')
-        }
-        this.logger.info('Section deleted', { id })
-        res.status(204).send()
     }
 
     save = async (req: Request, res: Response) => {

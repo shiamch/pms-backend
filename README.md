@@ -49,15 +49,19 @@ Students are kept in their own table, separate from the owner's `users`:
 | GET    | `/api/v1/admin/courses/:id`                                        | owner, full outline             |
 | POST   | `/api/v1/admin/courses`                                            | owner                           |
 | PATCH  | `/api/v1/admin/courses/:id`                                        | owner, 409 if changed elsewhere |
-| DELETE | `/api/v1/admin/courses/:id`                                        | owner, with its lessons         |
+| DELETE | `/api/v1/admin/courses/:id`                                        | owner, to the trash             |
 | PUT    | `/api/v1/admin/courses/:id/outline`                                | owner, 409 if outline changed   |
 | POST   | `/api/v1/admin/courses/:id/sections`                               | owner                           |
 | PATCH  | `/api/v1/admin/course-sections/:id`                                | owner                           |
-| DELETE | `/api/v1/admin/course-sections/:id`                                | owner, with its lessons         |
+| DELETE | `/api/v1/admin/course-sections/:id`                                | owner, to the trash             |
 | POST   | `/api/v1/admin/course-sections/:id/lessons`                        | owner                           |
 | GET    | `/api/v1/admin/lessons/:id`                                        | owner                           |
 | PATCH  | `/api/v1/admin/lessons/:id`                                        | owner, 409 if changed elsewhere |
-| DELETE | `/api/v1/admin/lessons/:id`                                        | owner                           |
+| DELETE | `/api/v1/admin/lessons/:id`                                        | owner, to the trash             |
+| POST   | `/api/v1/admin/courses/:id/lessons/bulk`                           | owner, all lessons or none      |
+| GET    | `/api/v1/admin/trash?currentPage&perPage`                          | owner                           |
+| POST   | `/api/v1/admin/trash/:type/:id/restore`                            | owner, 409 if parent is trashed |
+| DELETE | `/api/v1/admin/trash/:type/:id`                                    | owner, deletes forever          |
 | GET    | `/api/v1/admin/expense-categories?isActive`                        | owner                           |
 | POST   | `/api/v1/admin/expense-categories`                                 | owner                           |
 | PATCH  | `/api/v1/admin/expense-categories/:id`                             | owner                           |
@@ -97,6 +101,13 @@ Refresh tokens are stored in the database and rotated on every refresh.
 A course or lesson `PATCH` may send `expectedUpdatedAt`, the `updatedAt` of the copy that was
 edited. If the stored one differs, the answer is 409 and nothing changes. Without the field there
 is no check. A lesson needs text or a video to be published.
+
+Deleting a course, section or lesson sets its `deletedAt`, and that of everything in it to the same
+value. Trashed rows keep their slug and their student progress. Restoring brings back the rows with
+that same `deletedAt`, so a lesson that was trashed earlier on its own stays in the trash. Nothing
+leaves the trash by itself; only `DELETE /admin/trash/:type/:id` removes rows. It also removes what
+was trashed from that item earlier; the list counts those as `separateItems`. Reverting the
+`AddCourseTrash` migration would bring everything in the trash back as live content.
 
 ## Project structure
 

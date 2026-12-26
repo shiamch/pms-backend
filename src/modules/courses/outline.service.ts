@@ -1,5 +1,5 @@
 import createHttpError from 'http-errors'
-import { DataSource, EntityManager } from 'typeorm'
+import { DataSource, EntityManager, IsNull } from 'typeorm'
 import { CourseSection } from './course-section.entity'
 import { CourseDetail, CourseService, OutlineSection } from './course.service'
 import { Lesson } from './lesson.entity'
@@ -108,7 +108,7 @@ export class OutlineService {
         id: number,
         title: string,
     ): Promise<OutlineSection> => {
-        await this.sections.update({ id }, { title })
+        await this.sections.update({ id, deletedAt: IsNull() }, { title })
         const section = await this.sections.findOneBy({ id })
         const course =
             section &&
@@ -118,12 +118,6 @@ export class OutlineService {
             throw createHttpError(404, 'Section not found')
         }
         return renamed
-    }
-
-    /** Deletes a section with its lessons. True if it existed. */
-    deleteSection = async (id: number) => {
-        const result = await this.sections.delete({ id })
-        return (result.affected ?? 0) > 0
     }
 
     /**

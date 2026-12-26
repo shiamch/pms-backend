@@ -10,6 +10,9 @@ import {
     listCoursesValidator,
     updateCourseValidator,
 } from './course.validators'
+import { LessonBulkController } from './lesson-bulk.controller'
+import { LessonBulkService } from './lesson-bulk.service'
+import { bulkValidator } from './lesson-bulk.validators'
 import { LessonController } from './lesson.controller'
 import { LessonService } from './lesson.service'
 import {
@@ -19,6 +22,9 @@ import {
 import { OutlineController } from './outline.controller'
 import { OutlineService } from './outline.service'
 import { saveOutlineValidator, sectionValidator } from './outline.validators'
+import { TrashController } from './trash.controller'
+import { TrashService } from './trash.service'
+import { listTrashValidator, trashTypeValidator } from './trash.validators'
 
 const courseController = new CourseController(
     new CourseService(AppDataSource),
@@ -30,6 +36,14 @@ const outlineController = new OutlineController(
 )
 const lessonController = new LessonController(
     new LessonService(AppDataSource),
+    logger,
+)
+const lessonBulkController = new LessonBulkController(
+    new LessonBulkService(AppDataSource),
+    logger,
+)
+const trashController = new TrashController(
+    new TrashService(AppDataSource),
     logger,
 )
 
@@ -75,7 +89,7 @@ adminCourseRouter.delete(
     '/:id',
     idParamValidator,
     validateRequest,
-    courseController.remove,
+    trashController.moveToTrash('course'),
 )
 adminCourseRouter.put(
     '/:id/outline',
@@ -91,6 +105,13 @@ adminCourseRouter.post(
     validateRequest,
     outlineController.addSection,
 )
+adminCourseRouter.post(
+    '/:id/lessons/bulk',
+    idParamValidator,
+    bulkValidator,
+    validateRequest,
+    lessonBulkController.apply,
+)
 
 /** Mounted at /api/v1/admin/course-sections. */
 export const adminSectionRouter = express.Router()
@@ -105,7 +126,7 @@ adminSectionRouter.delete(
     '/:id',
     idParamValidator,
     validateRequest,
-    outlineController.removeSection,
+    trashController.moveToTrash('section'),
 )
 adminSectionRouter.post(
     '/:id/lessons',
@@ -134,5 +155,28 @@ adminLessonRouter.delete(
     '/:id',
     idParamValidator,
     validateRequest,
-    lessonController.remove,
+    trashController.moveToTrash('lesson'),
+)
+
+/** Mounted at /api/v1/admin/trash. */
+export const adminTrashRouter = express.Router()
+adminTrashRouter.get(
+    '/',
+    listTrashValidator,
+    validateRequest,
+    trashController.list,
+)
+adminTrashRouter.post(
+    '/:type/:id/restore',
+    trashTypeValidator,
+    idParamValidator,
+    validateRequest,
+    trashController.restore,
+)
+adminTrashRouter.delete(
+    '/:type/:id',
+    trashTypeValidator,
+    idParamValidator,
+    validateRequest,
+    trashController.deleteForever,
 )
