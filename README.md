@@ -48,7 +48,7 @@ Students are kept in their own table, separate from the owner's `users`:
 | GET    | `/api/v1/admin/courses?currentPage&perPage&q&status`               | owner                           |
 | GET    | `/api/v1/admin/courses/:id`                                        | owner, full outline             |
 | POST   | `/api/v1/admin/courses`                                            | owner                           |
-| PATCH  | `/api/v1/admin/courses/:id`                                        | owner                           |
+| PATCH  | `/api/v1/admin/courses/:id`                                        | owner, 409 if changed elsewhere |
 | DELETE | `/api/v1/admin/courses/:id`                                        | owner, with its lessons         |
 | PUT    | `/api/v1/admin/courses/:id/outline`                                | owner, 409 if outline changed   |
 | POST   | `/api/v1/admin/courses/:id/sections`                               | owner                           |
@@ -56,7 +56,7 @@ Students are kept in their own table, separate from the owner's `users`:
 | DELETE | `/api/v1/admin/course-sections/:id`                                | owner, with its lessons         |
 | POST   | `/api/v1/admin/course-sections/:id/lessons`                        | owner                           |
 | GET    | `/api/v1/admin/lessons/:id`                                        | owner                           |
-| PATCH  | `/api/v1/admin/lessons/:id`                                        | owner                           |
+| PATCH  | `/api/v1/admin/lessons/:id`                                        | owner, 409 if changed elsewhere |
 | DELETE | `/api/v1/admin/lessons/:id`                                        | owner                           |
 | GET    | `/api/v1/admin/expense-categories?isActive`                        | owner                           |
 | POST   | `/api/v1/admin/expense-categories`                                 | owner                           |
@@ -93,6 +93,10 @@ Expense amounts are integers in poisha (৳125.50 = `12550`). "Today" and "this 
 Tokens: an HS256 access token and a refresh token, both sent as httpOnly cookies.
 The access token is also accepted as `Authorization: Bearer <token>`.
 Refresh tokens are stored in the database and rotated on every refresh.
+
+A course or lesson `PATCH` may send `expectedUpdatedAt`, the `updatedAt` of the copy that was
+edited. If the stored one differs, the answer is 409 and nothing changes. Without the field there
+is no check. A lesson needs text or a video to be published.
 
 ## Project structure
 
@@ -140,6 +144,10 @@ pnpm dev
 
 Env files are picked by `NODE_ENV` (`.env.dev`, `.env.test`, `.env.prod`).
 
+With `NODE_ENV=prod` the server, the migrations and `seed:admin` stop at startup if
+`FRONTEND_URL` is missing, or if `GOOGLE_CLIENT_ID` is set without `GOOGLE_REDIRECT_URI`.
+In dev and test both fall back to localhost.
+
 ### Google sign-in (optional)
 
 Without these values everything else works, and signing in shows "unavailable".
@@ -147,8 +155,8 @@ Without these values everything else works, and signing in shows "unavailable".
 1. In Google Cloud, create an OAuth client of type "Web application".
 2. Add the value of `GOOGLE_REDIRECT_URI` to its authorized redirect URIs, exactly as written.
 3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-4. Set `FRONTEND_URL` to the address of the site. The API host must be inside `MAIN_DOMAIN`,
-   or the browser drops the sign-in cookie.
+4. Set `FRONTEND_URL` to the address of the site (always required in production). The API host
+   must be inside `MAIN_DOMAIN`, or the browser drops the sign-in cookie.
 
 ## Scripts
 
