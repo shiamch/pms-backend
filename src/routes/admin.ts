@@ -1,6 +1,10 @@
 import express from 'express'
 import { adminBlogRouter } from '../modules/blogs/blog.routes'
-import { adminCourseRouter } from '../modules/courses/course.routes'
+import {
+    adminCourseRouter,
+    adminLessonRouter,
+    adminSectionRouter,
+} from '../modules/courses/course.routes'
 import {
     expenseCategoryRouter,
     productRouter,
@@ -18,6 +22,8 @@ const adminRouter = express.Router()
 
 adminRouter.use('/blogs', adminBlogRouter)
 adminRouter.use('/courses', adminCourseRouter)
+adminRouter.use('/course-sections', adminSectionRouter)
+adminRouter.use('/lessons', adminLessonRouter)
 adminRouter.use('/expense-categories', expenseCategoryRouter)
 adminRouter.use('/products', productRouter)
 adminRouter.use('/expenses', expenseRouter)
