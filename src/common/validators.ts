@@ -1,4 +1,5 @@
 import { checkSchema, ParamSchema } from 'express-validator'
+import { SLUG_PATTERN } from './slugify'
 
 /**
  * Sanitizer that turns a query value into a positive integer,
@@ -31,3 +32,46 @@ export const idParamValidator = checkSchema(
     },
     ['params'],
 )
+
+/** Optional `status` field limited to `statuses`. */
+export const statusField = (statuses: string[]): ParamSchema => ({
+    optional: true,
+    isIn: {
+        options: [statuses],
+        errorMessage: `Status must be one of: ${statuses.join(', ')}`,
+    },
+})
+
+/** A required title of at most 200 characters. */
+export const titleRules: ParamSchema = {
+    isString: { errorMessage: 'Title is required' },
+    trim: true,
+    notEmpty: { errorMessage: 'Title is required' },
+    isLength: {
+        options: { max: 200 },
+        errorMessage: 'Title must be at most 200 characters',
+    },
+}
+
+/** Optional custom slug, lowercased. */
+export const slugField: ParamSchema = {
+    optional: true,
+    trim: true,
+    toLowerCase: true,
+    matches: {
+        options: SLUG_PATTERN,
+        errorMessage: 'Slug may contain only letters, numbers and dashes',
+    },
+    isLength: { options: { max: 200 } },
+}
+
+/** Optional excerpt; `null` is accepted. */
+export const excerptField: ParamSchema = {
+    optional: { options: { values: 'null' } },
+    isString: true,
+    trim: true,
+    isLength: {
+        options: { max: 500 },
+        errorMessage: 'Excerpt must be at most 500 characters',
+    },
+}
