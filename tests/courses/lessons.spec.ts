@@ -271,13 +271,25 @@ describe('Lessons', () => {
 
             const draftLesson = await readLesson(live.slug, 'draft')
             const draftCourse = await readLesson(hidden.slug, 'intro')
-            const otherCourse = await readLesson(live.slug, 'intro')
 
-            expect(
-                [draftLesson, draftCourse, otherCourse].map(
-                    (r) => r.statusCode,
-                ),
-            ).toEqual([404, 404, 404])
+            expect([draftLesson, draftCourse].map((r) => r.statusCode)).toEqual(
+                [404, 404],
+            )
+        })
+
+        it('is served only under its own course', async () => {
+            const live = await seedCourse('Live')
+            const other = await seedCourse('Other')
+            await createLesson(other.sectionId, {
+                title: 'Elsewhere',
+                status: 'published',
+            })
+
+            const own = await readLesson(other.slug, 'elsewhere')
+            const foreign = await readLesson(live.slug, 'elsewhere')
+
+            expect(own.statusCode).toBe(200)
+            expect(foreign.statusCode).toBe(404)
         })
 
         it('can be looked up by id only when public', async () => {
